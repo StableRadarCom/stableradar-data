@@ -42,3 +42,11 @@ jobs:
           else
             echo "scheduled run outside the hourly commit slot: result only in job summary"
           fi
+      - name: Health ping (optional; only if the HC_PING_URL secret exists)
+        if: always()
+        env:
+          HC_PING_URL: ${{ secrets.HC_PING_URL }}
+        run: |
+          if [ -n "$HC_PING_URL" ]; then
+            if [ -s probe.log ] && grep -q "^OK " probe.log; then curl -fsS -m 10 --retry 3 -o /dev/null "$HC_PING_URL"; else curl -fsS -m 10 --retry 3 -o /dev/null "$HC_PING_URL/fail"; fi
+          else echo "HC_PING_URL not set: skipping health ping"; fi
