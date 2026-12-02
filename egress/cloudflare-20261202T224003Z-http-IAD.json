@@ -1,0 +1,143 @@
+{
+ "schema": "stableradar-egress-1",
+ "provider": "cloudflare-workers",
+ "utc": "2026-12-02T22:40:03.473Z",
+ "trigger": "http",
+ "summary": {
+  "venues_ok": 4,
+  "venues_total": 9,
+  "rpc_ok": 4,
+  "rpc_total": 7
+ },
+ "results": [
+  {
+   "kind": "venue",
+   "id": "binance-data-api",
+   "ok": false,
+   "status": 403,
+   "err": "HTTP 403: <html> <head><title>403 Forbidden</title></head> <body> <center><h1>403 Forbi",
+   "ms": 701
+  },
+  {
+   "kind": "venue",
+   "id": "binance-api",
+   "ok": false,
+   "status": 451,
+   "err": "HTTP 451: { \"code\": 0, \"msg\": \"Service unavailable from a restricted location accordin",
+   "ms": 62
+  },
+  {
+   "kind": "venue",
+   "id": "bybit",
+   "ok": false,
+   "status": 403,
+   "err": "HTTP 403: { error:The Amazon CloudFront distribution is configured to block access fro",
+   "ms": 57
+  },
+  {
+   "kind": "venue",
+   "id": "okx",
+   "ok": true,
+   "status": 200,
+   "ms": 192
+  },
+  {
+   "kind": "venue",
+   "id": "coinbase",
+   "ok": true,
+   "status": 200,
+   "ms": 26
+  },
+  {
+   "kind": "venue",
+   "id": "kraken",
+   "ok": true,
+   "status": 200,
+   "ms": 27
+  },
+  {
+   "kind": "venue",
+   "id": "gate",
+   "ok": true,
+   "status": 200,
+   "ms": 723
+  },
+  {
+   "kind": "venue",
+   "id": "binance-usd1",
+   "ok": false,
+   "status": 403,
+   "err": "HTTP 403: <html> <head><title>403 Forbidden</title></head> <body> <center><h1>403 Forbi",
+   "ms": 711
+  },
+  {
+   "kind": "venue",
+   "id": "bybit-usd1",
+   "ok": false,
+   "status": 403,
+   "err": "HTTP 403: { error:The Amazon CloudFront distribution is configured to block access fro",
+   "ms": 20
+  },
+  {
+   "kind": "rpc",
+   "id": "eth:eth.drpc.org",
+   "ok": true,
+   "status": 200,
+   "head": 26545481,
+   "logs": 776,
+   "ms": 114
+  },
+  {
+   "kind": "rpc",
+   "id": "eth:gateway.tenderly.co",
+   "ok": true,
+   "status": 200,
+   "head": 26545481,
+   "logs": 776,
+   "ms": 105
+  },
+  {
+   "kind": "rpc",
+   "id": "eth:rpc.mevblocker.io",
+   "ok": true,
+   "status": 200,
+   "head": 26545481,
+   "logs": 776,
+   "ms": 360
+  },
+  {
+   "kind": "rpc",
+   "id": "eth:ethereum-rpc.publicnode.com",
+   "ok": false,
+   "status": 0,
+   "ms": 3049,
+   "err": "HTTP 429: {\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32005,\"message\":\"Rate limit exceeded. To obtai"
+  },
+  {
+   "kind": "rpc",
+   "id": "bsc:rpc-bsc.48.club",
+   "ok": true,
+   "status": 200,
+   "head": 137079540,
+   "logs": 4,
+   "ms": 82
+  },
+  {
+   "kind": "rpc",
+   "id": "bsc:bsc-rpc.publicnode.com",
+   "ok": false,
+   "status": 0,
+   "ms": 3043,
+   "err": "HTTP 429: {\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32005,\"message\":\"Rate limit exceeded. To obtai"
+  },
+  {
+   "kind": "rpc",
+   "id": "bsc:bsc-dataseed.binance.org",
+   "ok": false,
+   "status": 0,
+   "ms": 69,
+   "err": "rpc error: limit exceeded"
+  }
+ ],
+ "colo": "IAD"
+}

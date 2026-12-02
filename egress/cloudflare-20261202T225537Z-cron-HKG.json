@@ -1,0 +1,145 @@
+{
+ "schema": "stableradar-egress-1",
+ "provider": "cloudflare-workers",
+ "utc": "2026-12-02T22:55:37.453Z",
+ "trigger": "cron",
+ "summary": {
+  "venues_ok": 4,
+  "venues_total": 9,
+  "rpc_ok": 6,
+  "rpc_total": 7
+ },
+ "results": [
+  {
+   "kind": "venue",
+   "id": "binance-data-api",
+   "ok": false,
+   "status": 403,
+   "err": "HTTP 403: <html> <head><title>403 Forbidden</title></head> <body> <center><h1>403 Forbi",
+   "ms": 213
+  },
+  {
+   "kind": "venue",
+   "id": "binance-api",
+   "ok": false,
+   "status": 403,
+   "err": "HTTP 403: <!DOCTYPE HTML PUBLIC \"-//W3C//DTD HTML 4.01 Transitional//EN\" \"http://www.w3.or",
+   "ms": 19
+  },
+  {
+   "kind": "venue",
+   "id": "bybit",
+   "ok": true,
+   "status": 200,
+   "ms": 74
+  },
+  {
+   "kind": "venue",
+   "id": "okx",
+   "ok": false,
+   "status": 429,
+   "err": "HTTP 429: {\"msg\":\"Too Many Requests\",\"code\":\"50011\"}",
+   "ms": 61
+  },
+  {
+   "kind": "venue",
+   "id": "coinbase",
+   "ok": false,
+   "status": 429,
+   "err": "HTTP 429: {\"message\":\"Public rate limit exceeded\"}",
+   "ms": 275
+  },
+  {
+   "kind": "venue",
+   "id": "kraken",
+   "ok": true,
+   "status": 200,
+   "ms": 191
+  },
+  {
+   "kind": "venue",
+   "id": "gate",
+   "ok": true,
+   "status": 200,
+   "ms": 261
+  },
+  {
+   "kind": "venue",
+   "id": "binance-usd1",
+   "ok": false,
+   "status": 403,
+   "err": "HTTP 403: <html> <head><title>403 Forbidden</title></head> <body> <center><h1>403 Forbi",
+   "ms": 206
+  },
+  {
+   "kind": "venue",
+   "id": "bybit-usd1",
+   "ok": true,
+   "status": 200,
+   "ms": 62
+  },
+  {
+   "kind": "rpc",
+   "id": "eth:eth.drpc.org",
+   "ok": true,
+   "status": 200,
+   "head": 26545559,
+   "logs": 735,
+   "ms": 262
+  },
+  {
+   "kind": "rpc",
+   "id": "eth:gateway.tenderly.co",
+   "ok": true,
+   "status": 200,
+   "head": 26545560,
+   "logs": 782,
+   "ms": 718
+  },
+  {
+   "kind": "rpc",
+   "id": "eth:rpc.mevblocker.io",
+   "ok": true,
+   "status": 200,
+   "head": 26545560,
+   "logs": 782,
+   "ms": 430
+  },
+  {
+   "kind": "rpc",
+   "id": "eth:ethereum-rpc.publicnode.com",
+   "ok": true,
+   "status": 200,
+   "head": 26545559,
+   "logs": 735,
+   "ms": 779
+  },
+  {
+   "kind": "rpc",
+   "id": "bsc:rpc-bsc.48.club",
+   "ok": true,
+   "status": 200,
+   "head": 137081621,
+   "logs": 20,
+   "ms": 87
+  },
+  {
+   "kind": "rpc",
+   "id": "bsc:bsc-rpc.publicnode.com",
+   "ok": true,
+   "status": 200,
+   "head": 137081621,
+   "logs": 20,
+   "ms": 117
+  },
+  {
+   "kind": "rpc",
+   "id": "bsc:bsc-dataseed.binance.org",
+   "ok": false,
+   "status": 0,
+   "ms": 472,
+   "err": "rpc error: limit exceeded"
+  }
+ ],
+ "colo": "HKG"
+}
