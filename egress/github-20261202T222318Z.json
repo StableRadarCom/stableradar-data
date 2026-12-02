@@ -1,0 +1,148 @@
+{
+ "schema": "stableradar-egress-1",
+ "provider": "github-actions",
+ "utc": "2026-12-02T22:23:18.889Z",
+ "runner": {
+  "os": "Linux",
+  "image": "ubuntu26",
+  "event": "workflow_dispatch",
+  "run_id": "46984405563",
+  "node": "v22.23.5"
+ },
+ "summary": {
+  "venues_ok": 6,
+  "venues_total": 9,
+  "rpc_ok": 6,
+  "rpc_total": 7
+ },
+ "results": [
+  {
+   "kind": "venue",
+   "id": "binance-data-api",
+   "ok": true,
+   "status": 200,
+   "ms": 490
+  },
+  {
+   "kind": "venue",
+   "id": "binance-api",
+   "ok": false,
+   "status": 451,
+   "err": "HTTP 451: { \"code\": 0, \"msg\": \"Service unavailable from a restricted location accordin",
+   "ms": 66
+  },
+  {
+   "kind": "venue",
+   "id": "bybit",
+   "ok": false,
+   "status": 403,
+   "err": "HTTP 403: { error:The Amazon CloudFront distribution is configured to block access fro",
+   "ms": 118
+  },
+  {
+   "kind": "venue",
+   "id": "okx",
+   "ok": true,
+   "status": 200,
+   "ms": 201
+  },
+  {
+   "kind": "venue",
+   "id": "coinbase",
+   "ok": true,
+   "status": 200,
+   "ms": 106
+  },
+  {
+   "kind": "venue",
+   "id": "kraken",
+   "ok": true,
+   "status": 200,
+   "ms": 124
+  },
+  {
+   "kind": "venue",
+   "id": "gate",
+   "ok": true,
+   "status": 200,
+   "ms": 522
+  },
+  {
+   "kind": "venue",
+   "id": "binance-usd1",
+   "ok": true,
+   "status": 200,
+   "ms": 436
+  },
+  {
+   "kind": "venue",
+   "id": "bybit-usd1",
+   "ok": false,
+   "status": 403,
+   "err": "HTTP 403: { error:The Amazon CloudFront distribution is configured to block access fro",
+   "ms": 27
+  },
+  {
+   "kind": "rpc",
+   "id": "eth:eth.drpc.org",
+   "ok": true,
+   "status": 200,
+   "head": 26545398,
+   "logs": 801,
+   "ms": 233
+  },
+  {
+   "kind": "rpc",
+   "id": "eth:gateway.tenderly.co",
+   "ok": true,
+   "status": 200,
+   "head": 26545398,
+   "logs": 801,
+   "ms": 348
+  },
+  {
+   "kind": "rpc",
+   "id": "eth:rpc.mevblocker.io",
+   "ok": true,
+   "status": 200,
+   "head": 26545398,
+   "logs": 801,
+   "ms": 468
+  },
+  {
+   "kind": "rpc",
+   "id": "eth:ethereum-rpc.publicnode.com",
+   "ok": true,
+   "status": 200,
+   "head": 26545398,
+   "logs": 801,
+   "ms": 529
+  },
+  {
+   "kind": "rpc",
+   "id": "bsc:rpc-bsc.48.club",
+   "ok": true,
+   "status": 200,
+   "head": 137077315,
+   "logs": 4,
+   "ms": 220
+  },
+  {
+   "kind": "rpc",
+   "id": "bsc:bsc-rpc.publicnode.com",
+   "ok": true,
+   "status": 200,
+   "head": 137077315,
+   "logs": 4,
+   "ms": 265
+  },
+  {
+   "kind": "rpc",
+   "id": "bsc:bsc-dataseed.binance.org",
+   "ok": false,
+   "status": 0,
+   "ms": 375,
+   "err": "rpc error: limit exceeded"
+  }
+ ]
+}
