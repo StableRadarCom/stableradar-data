@@ -26,8 +26,8 @@ export const VENUES = [
     one(`https://api.gateio.ws/api/v4/spot/tickers?currency_pair=${s}`, [p], (j) => { const t = Array.isArray(j) ? j[0] : null; return t ? [P(p, t.highest_bid, t.lowest_ask)] : []; })) },
   { id: 'bitget', name: 'Bitget', calls: [['USDCUSDT', 'USDC/USDT'], ['USD1USDT', 'USD1/USDT']].map(([s, p]) =>
     one(`https://api.bitget.com/api/v2/spot/market/tickers?symbol=${s}`, [p], (j) => { const t = j.code === '00000' ? j.data?.[0] : null; return t ? [P(p, t.bidPr, t.askPr)] : []; })) },
-  { id: 'kucoin', name: 'KuCoin', calls: [['USDC-USDT', 'USDC/USDT'], ['USD1-USDT', 'USD1/USDT']].map(([s, p]) =>
-    one(`https://api.kucoin.com/api/v1/market/orderbook/level1?symbol=${s}`, [p], (j) => { const t = j.code === '200000' ? j.data : null; return t ? [P(p, t.bestBid, t.bestAsk)] : []; })) },
+  { id: 'kucoin', name: 'KuCoin (Unified Account ticker)', calls: [['USDC-USDT', 'USDC/USDT'], ['USD1-USDT', 'USD1/USDT']].map(([s, p]) =>
+    one(`https://api.kucoin.com/api/ua/v1/market/ticker?tradeType=SPOT&symbol=${s}`, [p], (j) => { const t = j.code === '200000' ? j.data?.list?.[0] : null; return t ? [P(p, t.bestBidPrice, t.bestAskPrice)] : []; })) },
   { id: 'mexc', name: 'MEXC', calls: [['USDCUSDT', 'USDC/USDT'], ['USD1USDT', 'USD1/USDT']].map(([s, p]) =>
     one(`https://api.mexc.com/api/v3/ticker/bookTicker?symbol=${s}`, [p], (j) => [P(p, j.bidPrice, j.askPrice)])) },
   { id: 'htx', name: 'HTX (no USD1 market listed on 2 Dec 2026)', calls: [
