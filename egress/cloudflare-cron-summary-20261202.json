@@ -1,0 +1,175 @@
+{
+ "schema": "stableradar-cron-summary-1",
+ "provider": "cloudflare-workers",
+ "note": "Per-venue call success from the per-minute cron (D1 table obs), 2 Dec 2026 UTC. phase_all = every venue attempted (23:05-23:12 UTC); phase_final = venue split in force (from 23:13 UTC). No keys, no IPs.",
+ "phases": {
+  "phase_all": {
+   "runs": 7,
+   "first_minute_utc": 1796252700,
+   "subrequests_min": 24,
+   "subrequests_max": 26,
+   "colos": {
+    "null": 7
+   },
+   "venues": {
+    "binance": {
+     "calls_ok": 0,
+     "calls": 7,
+     "errors": {
+      "403": 7
+     }
+    },
+    "bybit": {
+     "calls_ok": 8,
+     "calls": 14,
+     "errors": {
+      "403": 3
+     }
+    },
+    "okx": {
+     "calls_ok": 2,
+     "calls": 14,
+     "errors": {
+      "429": 6
+     }
+    },
+    "coinbase": {
+     "calls_ok": 13,
+     "calls": 14,
+     "errors": {
+      "429": 1
+     }
+    },
+    "kraken": {
+     "calls_ok": 7,
+     "calls": 7,
+     "errors": {}
+    },
+    "gate": {
+     "calls_ok": 14,
+     "calls": 14,
+     "errors": {}
+    },
+    "bitget": {
+     "calls_ok": 0,
+     "calls": 14,
+     "errors": {
+      "403": 7
+     }
+    },
+    "kucoin": {
+     "calls_ok": 12,
+     "calls": 14,
+     "errors": {
+      "429": 1
+     }
+    },
+    "mexc": {
+     "calls_ok": 14,
+     "calls": 14,
+     "errors": {}
+    },
+    "htx": {
+     "calls_ok": 7,
+     "calls": 7,
+     "errors": {}
+    },
+    "bitstamp": {
+     "calls_ok": 14,
+     "calls": 14,
+     "errors": {}
+    },
+    "bitfinex": {
+     "calls_ok": 7,
+     "calls": 7,
+     "errors": {}
+    },
+    "cryptocom": {
+     "calls_ok": 14,
+     "calls": 14,
+     "errors": {}
+    },
+    "upbit": {
+     "calls_ok": 7,
+     "calls": 7,
+     "errors": {}
+    }
+   }
+  },
+  "phase_final": {
+   "runs": 12,
+   "first_minute_utc": 1796253180,
+   "subrequests_min": 19,
+   "subrequests_max": 23,
+   "colos": {
+    "null": 4,
+    "OTP": 1,
+    "SJC": 3,
+    "MIA": 4
+   },
+   "venues": {
+    "bybit": {
+     "calls_ok": 6,
+     "calls": 24,
+     "errors": {
+      "403": 9
+     }
+    },
+    "coinbase": {
+     "calls_ok": 17,
+     "calls": 24,
+     "errors": {
+      "429": 6
+     }
+    },
+    "kraken": {
+     "calls_ok": 12,
+     "calls": 12,
+     "errors": {}
+    },
+    "gate": {
+     "calls_ok": 24,
+     "calls": 24,
+     "errors": {}
+    },
+    "kucoin": {
+     "calls_ok": 20,
+     "calls": 24,
+     "errors": {
+      "429": 2
+     }
+    },
+    "mexc": {
+     "calls_ok": 24,
+     "calls": 24,
+     "errors": {}
+    },
+    "htx": {
+     "calls_ok": 12,
+     "calls": 12,
+     "errors": {}
+    },
+    "bitstamp": {
+     "calls_ok": 24,
+     "calls": 24,
+     "errors": {}
+    },
+    "bitfinex": {
+     "calls_ok": 12,
+     "calls": 12,
+     "errors": {}
+    },
+    "cryptocom": {
+     "calls_ok": 24,
+     "calls": 24,
+     "errors": {}
+    },
+    "upbit": {
+     "calls_ok": 12,
+     "calls": 12,
+     "errors": {}
+    }
+   }
+  }
+ }
+}
