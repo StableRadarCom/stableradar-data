@@ -15,7 +15,7 @@ Public data and collector workflows for [StableRadar](https://stableradar.com) (
 
 | Path | Purpose |
 | --- | --- |
-| `scripts/egress-core.mjs` | Zero-dependency probe set (9 exchange endpoints, 7 RPC endpoints), shared with the Cloudflare Worker test |
+| `scripts/egress-core.mjs` | Zero-dependency probe set (14 venues (24 calls), 7 RPC endpoints), shared with the Cloudflare Worker test |
 | `scripts/egress.mjs` | Runs the probes on a GitHub Actions runner, writes `egress/github-<UTC>.json` |
 | `.github/workflows/egress.yml` | Workflow: manual run, plus a 5-minute schedule (timing test) |
 | `egress/` | Results (JSON, one file per manual run; `github-latest.json` is overwritten hourly by the schedule) |

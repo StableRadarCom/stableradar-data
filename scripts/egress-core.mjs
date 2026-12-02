@@ -1,24 +1,11 @@
 // Egress test shared by the GitHub Actions runner (Node 22) and the Cloudflare Worker (Workers runtime).
 // Zero dependencies. Only public, unauthenticated, read-only endpoints. Each probe: 1 request, 6 s timeout.
 // It answers one question: "does this provider's network get a usable answer from each venue / RPC?"
+import { VENUES, collectPrices } from './venues.mjs';
 const UA = 'StableRadar-egress-test/0.1 (+https://stableradar.com)';
 const T = 6000;
 
-// Expected-value validators: a 200 with the wrong shape counts as a failure (silent-empty protection).
-const num = (x) => Number.isFinite(Number(x)) && Number(x) > 0;
-export const VENUES = [
-  { id: 'binance-data-api', url: 'https://data-api.binance.vision/api/v3/ticker/bookTicker?symbol=USDCUSDT', ok: (j) => num(j.bidPrice) && num(j.askPrice) },
-  { id: 'binance-api', url: 'https://api.binance.com/api/v3/ticker/bookTicker?symbol=USDCUSDT', ok: (j) => num(j.bidPrice) },
-  { id: 'bybit', url: 'https://api.bybit.com/v5/market/tickers?category=spot&symbol=USDCUSDT', ok: (j) => j.retCode === 0 && num(j.result?.list?.[0]?.bid1Price) },
-  { id: 'okx', url: 'https://www.okx.com/api/v5/market/ticker?instId=USDC-USDT', ok: (j) => j.code === '0' && num(j.data?.[0]?.bidPx) },
-  { id: 'coinbase', url: 'https://api.exchange.coinbase.com/products/USDT-USD/ticker', ok: (j) => num(j.bid) && num(j.ask) },
-  { id: 'kraken', url: 'https://api.kraken.com/0/public/Ticker?pair=USDTUSD', ok: (j) => Array.isArray(j.error) && j.error.length === 0 && Object.keys(j.result || {}).length > 0 },
-  { id: 'gate', url: 'https://api.gateio.ws/api/v4/spot/tickers?currency_pair=USDC_USDT', ok: (j) => Array.isArray(j) && num(j[0]?.highest_bid) },
-  // The two venues the USD1 incident analysis depended on:
-  { id: 'binance-usd1', url: 'https://data-api.binance.vision/api/v3/ticker/bookTicker?symbol=USD1USDT', ok: (j) => num(j.bidPrice) },
-  { id: 'bybit-usd1', url: 'https://api.bybit.com/v5/market/tickers?category=spot&symbol=USD1USDT', ok: (j) => j.retCode === 0 && num(j.result?.list?.[0]?.bid1Price) },
-];
-
+// Venue probes come from venues.mjs (same calls the collectors make, so the test measures the real thing).
 // RPC fail-over lists from PLAN section 1 / 4.4. Probe = eth_blockNumber, then a small eth_getLogs that MUST be non-empty
 // (silent-empty detection): Ethereum USDC Transfer over the last 10 blocks; BNB Chain USD1 Transfer over the last 30 blocks.
 const USDC = '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48', USD1 = '0x8d0d000ee44948fc98c9b98a4fa4921476f08b0d';
@@ -35,15 +22,6 @@ async function timed(fn) {
   try { return { ...(await fn()), ms: Date.now() - t0 }; }
   catch (e) { return { ok: false, status: 0, ms: Date.now() - t0, err: String(e && e.message || e).slice(0, 120) }; }
 }
-
-export const probeVenue = (v) => timed(async () => {
-  const r = await fetch(v.url, { signal: AbortSignal.timeout(T), headers: { 'user-agent': UA, accept: 'application/json' } });
-  const status = r.status; const txt = await r.text();
-  let j = null; try { j = JSON.parse(txt); } catch { /* not JSON */ }
-  if (!r.ok || !j) return { ok: false, status, err: (r.ok ? 'not JSON: ' : 'HTTP ' + status + ': ') + txt.slice(0, 80).replace(/\s+/g, ' ') };
-  let good = false; try { good = !!v.ok(j); } catch { /* shape mismatch */ }
-  return { ok: good, status, ...(good ? {} : { err: 'unexpected shape: ' + txt.slice(0, 80).replace(/\s+/g, ' ') }) };
-});
 
 const rpc = async (url, method, params) => {
   const r = await fetch(url, { method: 'POST', signal: AbortSignal.timeout(T), headers: { 'content-type': 'application/json', 'user-agent': UA }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) });
@@ -64,18 +42,24 @@ export const probeRpc = (p) => timed(async () => {
   return { ok: true, status: 200, head, logs: logs.length };
 });
 
-// Runs all probes with limited concurrency (Workers allow 6 simultaneous outgoing connections).
+// Runs all venue calls (collectPrices) and all RPC probes. Per venue: ok only if EVERY call of that venue returned the expected pairs.
 export async function runEgress(provider, extra = {}, concurrency = 6) {
-  const jobs = [
-    ...VENUES.map((v) => ({ kind: 'venue', id: v.id, run: () => probeVenue(v) })),
-    ...RPCS.map((p) => ({ kind: 'rpc', id: p.id, run: () => probeRpc(p) })),
-  ];
-  const out = new Array(jobs.length); let i = 0;
-  await Promise.all(Array.from({ length: concurrency }, async () => { while (i < jobs.length) { const k = i++; out[k] = { kind: jobs[k].kind, id: jobs[k].id, ...(await jobs[k].run()) }; } }));
-  const iso = new Date().toISOString();
+  const t0 = Date.now();
+  const ids = VENUES.map((v) => v.id);
+  const [prices, rpcs] = await Promise.all([
+    collectPrices(ids, { concurrency }),
+    (async () => { const out = new Array(RPCS.length); let i = 0; await Promise.all(Array.from({ length: 2 }, async () => { while (i < RPCS.length) { const k = i++; out[k] = { kind: 'rpc', id: RPCS[k].id, ...(await probeRpc(RPCS[k])) }; } })); return out; })(),
+  ]);
+  const venues = ids.map((id) => {
+    const ds = prices.detail.filter((d) => d.venue === id);
+    const bad = ds.find((d) => !d.ok);
+    return { kind: 'venue', id, ok: !bad, status: bad ? bad.status : 200, ms: Math.max(...ds.map((d) => d.ms)), calls: ds.length, calls_ok: ds.filter((d) => d.ok).length, ...(bad ? { err: bad.err } : {}) };
+  });
+  const results = [...venues, ...rpcs];
   return {
-    schema: 'stableradar-egress-1', provider, utc: iso, ...extra,
-    summary: { venues_ok: out.filter((x) => x.kind === 'venue' && x.ok).length, venues_total: VENUES.length, rpc_ok: out.filter((x) => x.kind === 'rpc' && x.ok).length, rpc_total: RPCS.length },
-    results: out,
+    schema: 'stableradar-egress-2', provider, utc: new Date().toISOString(), ...extra, elapsed_ms: Date.now() - t0,
+    subrequests: prices.calls + RPCS.length * 2,   // each RPC probe = eth_blockNumber + eth_getLogs
+    summary: { venues_ok: venues.filter((x) => x.ok).length, venues_total: venues.length, rpc_ok: rpcs.filter((x) => x.ok).length, rpc_total: rpcs.length },
+    results,
   };
 }
