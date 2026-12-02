@@ -32,6 +32,8 @@ Two independent collectors read the same public market-data endpoints (no API ke
 | Crypto.com Exchange | USDT/USD, USD1/USD | collects | collects | |
 | Upbit | USDT/KRW, USDC/KRW, USD1/KRW | collects | collects | quotes are KRW: a KRW/USD reference is needed before any comparison |
 
+"collects" in the GitHub column is the venue assignment for the GitHub collector; today the GitHub workflow runs the egress test (all venues, every 5 minutes) and the Cloudflare Worker is the only collector writing prices to D1. The GitHub price collector (posting to the Worker) is the next phase.
+
 `node scripts/test-assign.mjs` checks that every collector covers every USD or USDT-quoted pair with at least 3 venues.
 
 **DEX reads (cheap, every 2nd minute, Cloudflare):** one batched `eth_call` request per chain through the public RPC fail-over lists: Curve USD1 pool balances (USD1 share), Uniswap v3 USD1/USDT and USD1/USDC prices on Ethereum, PancakeSwap v3 USD1/USDT and USD1/USDC prices on BNB Chain.
