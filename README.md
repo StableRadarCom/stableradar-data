@@ -2,7 +2,7 @@
 
 Public data and collector workflows for [StableRadar](https://stableradar.com) (independent stablecoin trust radar).
 
-> **Status: Phase 0 (egress tests).** Nothing in this repository is a live feed yet. The files in `egress/` only record which public venues and public blockchain RPC endpoints answer from GitHub's runners.
+> **Status: collectors writing to D1.** The Cloudflare Worker collects every minute and the GitHub workflow collects every 5 minutes; both write a packed row to D1. The StableRadar site does not read this feed yet. Files in `egress/` are reachability probes; `data/latest.json` is the latest GitHub collector snapshot.
 
 ## What this data is
 
@@ -13,7 +13,7 @@ Public data and collector workflows for [StableRadar](https://stableradar.com) (
 
 ## Collectors and venue split (14 venues, 3 coins: USDT, USDC, USD1)
 
-Two independent collectors read the same public market-data endpoints (no API keys) with the same code (`scripts/venues.mjs`). Each attempts only the venues that answered from its own network in the egress tests (2 Dec 2026, UTC); the other provider's venues are re-probed every 30 minutes (Cloudflare) or by the full egress test every 5 minutes (GitHub).
+Two independent collectors read the same public market-data endpoints (no API keys) with the same code (`scripts/venues.mjs`). Each attempts only the venues that answered from its own network in the egress tests (2 Dec 2026, UTC); the Cloudflare Worker re-probes the venues it normally skips every 30 minutes, and the GitHub workflow still runs the full egress test on manual runs and once an hour.
 
 | Venue | Pairs | GitHub runner | Cloudflare Worker | Note |
 | --- | --- | --- | --- | --- |
@@ -24,7 +24,7 @@ Two independent collectors read the same public market-data endpoints (no API ke
 | Coinbase Exchange | USDT/USD, USD1/USD | collects | collects | occasional 429 from Cloudflare |
 | Kraken | USDT/USD, USDC/USD, USD1/USD | collects | collects | |
 | Gate | USDC/USDT, USD1/USDT | collects | collects | |
-| KuCoin | USDC/USDT, USD1/USDT | collects | collects | announced replacement endpoint `/api/ua/v1/market/ticker` (technical note) |
+| KuCoin | USDC/USDT, USD1/USDT | collects | collects | switched to live `/api/ua/v1/market/ticker?tradeType=SPOT` (3 Dec 2026) |
 | MEXC | USDC/USDT, USD1/USDT | collects | collects | |
 | HTX | USDC/USDT | collects | collects | no USD1 market listed on 2 Dec 2026 |
 | Bitstamp | USDT/USD, USDC/USD | collects | collects | |
@@ -32,13 +32,13 @@ Two independent collectors read the same public market-data endpoints (no API ke
 | Crypto.com Exchange | USDT/USD, USD1/USD | collects | collects | |
 | Upbit | USDT/KRW, USDC/KRW, USD1/KRW | collects | collects | quotes are KRW: a KRW/USD reference is needed before any comparison |
 
-"collects" in the GitHub column is the venue assignment for the GitHub collector; today the GitHub workflow runs the egress test (all venues, every 5 minutes) and the Cloudflare Worker is the only collector writing prices to D1. The GitHub price collector (posting to the Worker) is the next phase.
+"collects" means that provider's price collector requests the venue every run. The GitHub collector posts one packed row per run (tickers plus the last ~6 one-minute high/low candles where the venue offers them) to the Worker `POST /ingest` endpoint, HMAC-signed with the `INGEST_HMAC_KEY` secret (Worker secret and GitHub Actions secret; never in this repository). The Cloudflare collector writes directly to D1.
 
 `node scripts/test-assign.mjs` checks that every collector covers every USD or USDT-quoted pair with at least 3 venues.
 
-**DEX reads (cheap, every 2nd minute, Cloudflare):** one batched `eth_call` request per chain through the public RPC fail-over lists: Curve USD1 pool balances (USD1 share), Uniswap v3 USD1/USDT and USD1/USDC prices on Ethereum, PancakeSwap v3 USD1/USDT and USD1/USDC prices on BNB Chain.
+**DEX reads (cheap):** one batched `eth_call` request per chain through the public RPC fail-over lists: Curve USD1 pool balances (USD1 share), Uniswap v3 USD1/USDT and USD1/USDC prices on Ethereum, PancakeSwap v3 USD1/USDT and USD1/USDC prices on BNB Chain. The Cloudflare collector runs this every 2nd minute; the GitHub collector runs it every run.
 
-**Storage (Cloudflare D1, free plan):** one row per minute per collector in `obs(minute, collector, ok, doc)` with a compact JSON blob of all venues (~1.2 KB), `INSERT OR REPLACE` (idempotent), 7-day retention. About 2,900 row writes per day against the 100,000/day free limit. Schema in `cloudflare/schema.sql`.
+**Storage (Cloudflare D1, free plan):** table `obs(minute, collector, ok, doc)` with a compact JSON blob, `INSERT OR REPLACE` (idempotent), 7-day retention. Cloudflare writes one row per minute (`collector='cfw'`, ~1.2 KB). GitHub writes one packed row per 5-minute run (`collector='gha'`, tickers + 1m high/low candles). About 1,440 + 288 inserts/day, plus about 1,440 retention deletes/day after day 7, well under the 100,000/day free limit. Schema in `cloudflare/schema.sql`.
 
 **Health hooks:** both collectors send an optional dead-man's-switch ping to the URL in the `HC_PING_URL` secret (Healthchecks.io style; `/fail` appended on failure) and do nothing when it is unset.
 
@@ -53,7 +53,7 @@ Two independent collectors read the same public market-data endpoints (no API ke
 | Coinbase Exchange | https://docs.cdp.coinbase.com/exchange/introduction/welcome | https://www.coinbase.com/legal/market_data |
 | Kraken | https://docs.kraken.com/api/ | https://www.kraken.com/legal |
 | Gate | https://www.gate.com/docs/developers/apiv4/en/spot/ | https://www.gate.com/legal/user-agreement (also https://www.gate.com/docs/Gate-User-Agreement.html) |
-| KuCoin | https://www.kucoin.com/docs-new/rest/spot-trading/market-data/get-ticker | https://www.kucoin.com/legal/terms-of-use |
+| KuCoin | https://www.kucoin.com/docs-new/rest/ua/get-ticker (previous level-1 book: https://www.kucoin.com/docs-new/rest/spot-trading/market-data/get-ticker) | https://www.kucoin.com/legal/terms-of-use |
 | MEXC | https://www.mexc.com/api-docs/spot-v3/introduction | https://www.mexc.com/terms |
 | HTX | https://www.htx.com/en-us/opend/newApiPages/ | https://www.htx.com/en-in/support/360000298561/ |
 | Bitstamp | https://www.bitstamp.net/api/ | https://www.bitstamp.net/terms-of-use/ |
@@ -68,12 +68,16 @@ URLs were checked for reachability or taken from search results on 2 Dec 2026; w
 | Path | Purpose |
 | --- | --- |
 | `scripts/venues.mjs` | The 14 venues, their endpoints and parsers, the per-provider venue split (`ASSIGN`) |
+| `scripts/candles.mjs` | Public 1-minute high/low candle endpoints and parsers, used by the GitHub collector |
+| `scripts/collect-gha.mjs` | GitHub collector: tickers + candles + DEX, packed POST to `/ingest` |
+| `scripts/hmac.mjs` | HMAC-SHA256 over `minute.body` for `/ingest` |
 | `scripts/dex.mjs` | Curve / Uniswap v3 / Pancake v3 reads |
 | `scripts/egress-core.mjs` | Egress test (every venue call plus 7 RPC endpoints), shared with the Cloudflare Worker |
 | `scripts/egress.mjs` | Runs the probes on a GitHub Actions runner, writes `egress/github-<UTC>.json` |
-| `.github/workflows/egress.yml` | Workflow: manual run, plus a 5-minute schedule (timing test) |
-| `egress/` | Results (JSON, one file per manual run; `github-latest.json` is overwritten hourly by the schedule) |
-| `cloudflare/` | Cloudflare Worker version of the same test (not deployed from here) |
+| `.github/workflows/collect.yml` | 5-minute (and manual) workflow: collect + ingest; egress and a `data/latest.json` commit once an hour |
+| `data/latest.json` | Latest GitHub collector snapshot (written by the workflow) |
+| `egress/` | Reachability results (JSON, one file per manual run; `github-latest.json` is overwritten hourly by the schedule) |
+| `cloudflare/` | Cloudflare Worker (cron collector, `/ingest`, `/egress`, `/latest`) |
 
 ## Reading an egress file
 
@@ -86,7 +90,7 @@ No licence has been granted for this repository's contents yet; all rights are r
 ## Operating rules
 
 - Free tiers only (public-repository GitHub Actions, Cloudflare Workers Free, D1 Free). No paid add-ons.
-- No secrets in this repository. The workflow uses only the built-in `GITHUB_TOKEN`.
+- No secrets in this repository. The HMAC key and optional health-ping URL live only in GitHub Actions secrets and Cloudflare Worker secrets; the workflow also uses the built-in `GITHUB_TOKEN` to commit snapshots.
 - Commits are authored `StableRadar <stableradar@gmail.com>`.
 - GitHub disables scheduled workflows in public repositories after 60 days without repository activity; the hourly result commit keeps this repository active.
 

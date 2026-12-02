@@ -1,5 +1,5 @@
 -- Cloudflare D1 (free plan: 5 GB, 100k rows written/day, 5M rows read/day). Idempotent by construction.
--- One row per (minute, collector) holds ALL coins' observations as compact JSON, so 2 collectors x 1,440 min = 2,880 rows/day (3 % of the free write quota).
+-- One row per (minute, collector) holds ALL coins' observations as compact JSON, Cloudflare writes one row per minute; GitHub writes one packed row per 5-minute run (~1,728 rows/day of inserts, a few percent of the free write quota).
 CREATE TABLE IF NOT EXISTS obs (
   minute    INTEGER NOT NULL,          -- floor(unix_seconds / 60), UTC minute bucket
   collector TEXT    NOT NULL,          -- 'cfw' | 'gha'

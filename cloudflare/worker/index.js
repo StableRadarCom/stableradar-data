@@ -1,15 +1,18 @@
-// Cloudflare Worker `sr-egress` (Workers Free): per-minute price + DEX collector and egress tester.
+// Cloudflare Worker `sr-egress` (Workers Free): per-minute price + DEX collector, GitHub ingest, egress tester.
 //   scheduled (cron "* * * * *"): collect(): venue prices (venues assigned to this provider), DEX reads every 2nd minute,
 //     data-centre code every run; ONE compact D1 row per minute (table obs, key (minute,'cfw'), INSERT OR REPLACE => idempotent).
+//   POST /ingest         : HMAC-signed row from the GitHub collector (one packed row per run, collector 'gha').
 //   GET /egress          : full egress test of every venue + RPC from the Worker's current data centre (needs x-egress-key).
-//   GET /latest?n=3      : newest n minute rows (needs x-egress-key).
+//   GET /latest?n=&c=    : newest n minute rows, optionally filtered by collector (needs x-egress-key).
 // Free-plan limits (https://developers.cloudflare.com/workers/platform/limits/): 10 ms CPU, 50 subrequests per invocation
 // (fetch AND D1 calls count), 6 simultaneous outgoing connections. Subrequests used per run are stored in the row (field n).
 import { ASSIGN, COLLECTED, collectPrices } from '../../scripts/venues.mjs';
 import { collectDex } from '../../scripts/dex.mjs';
 import { runEgress } from '../../scripts/egress-core.mjs';
+import { sign, timingSafeEqual } from '../../scripts/hmac.mjs';
 
 const RETENTION_MIN = 7 * 24 * 60;       // keep 7 days of minute rows
+const INGEST_WINDOW = 12;                // reject /ingest minutes more than 12 minutes away from now
 async function colo(f) { // data-centre code only (e.g. "AMS"); the IP line of the trace is discarded
   try { const t = await (await f('https://www.cloudflare.com/cdn-cgi/trace', { signal: AbortSignal.timeout(3000) })).text(); return (/^colo=(\w+)$/m.exec(t) || [])[1] || null; } catch { return null; }
 }
@@ -37,6 +40,27 @@ export async function collect(env, when) {
   return { ok, okVenues, doc, skipped: skipped.length };
 }
 
+async function ingest(req, env) {
+  if (req.method !== 'POST') return new Response('not found', { status: 404 });
+  if (!env.INGEST_HMAC_KEY) return new Response('forbidden', { status: 403 });
+  const body = await req.text();
+  if (body.length > 120000) return new Response('forbidden', { status: 403 });
+  const minute = +req.headers.get('x-minute');
+  if (!Number.isInteger(minute) || Math.abs(minute - Math.floor(Date.now() / 60000)) > INGEST_WINDOW) {
+    return new Response('forbidden', { status: 403 });
+  }
+  const expect = await sign(env.INGEST_HMAC_KEY, minute, body);
+  const got = req.headers.get('x-signature') || '';
+  if (!timingSafeEqual(expect, got)) return new Response('forbidden', { status: 403 });
+  let p;
+  try { p = JSON.parse(body); } catch { return new Response('forbidden', { status: 403 }); }
+  if (p.collector !== 'gha' || !p.doc || typeof p.doc !== 'object' || p.doc.c !== 'gha') return new Response('forbidden', { status: 403 });
+  const ok = Number.isInteger(p.ok) ? p.ok : 0;
+  // One packed row per GitHub run. collector is forced to 'gha' so this path cannot overwrite cfw rows.
+  await env.DB.prepare('INSERT OR REPLACE INTO obs (minute, collector, ok, doc) VALUES (?1, ?2, ?3, ?4)').bind(minute, 'gha', ok, JSON.stringify(p.doc)).run();
+  return new Response('ok', { headers: { 'cache-control': 'no-store' } });
+}
+
 export default {
   async scheduled(event, env, ctx) {
     const r = await collect(env, event.scheduledTime);
@@ -45,6 +69,7 @@ export default {
   },
   async fetch(req, env) {
     const u = new URL(req.url);
+    if (u.pathname === '/ingest') return ingest(req, env);           // HMAC, not the egress key
     if (!env.EGRESS_KEY || req.headers.get('x-egress-key') !== env.EGRESS_KEY) return new Response('not found', { status: 404 });
     const hdr = { 'cache-control': 'no-store' };
     if (u.pathname === '/egress') {
@@ -54,7 +79,11 @@ export default {
     }
     if (u.pathname === '/latest') {
       const k = Math.min(Math.max(+u.searchParams.get('n') || 3, 1), 30);
-      const { results } = await env.DB.prepare('SELECT minute, collector, ok, doc FROM obs ORDER BY minute DESC LIMIT ?1').bind(k).all();
+      const c = u.searchParams.get('c');
+      const q = (c === 'gha' || c === 'cfw')
+        ? env.DB.prepare('SELECT minute, collector, ok, doc FROM obs WHERE collector = ?1 ORDER BY minute DESC LIMIT ?2').bind(c, k)
+        : env.DB.prepare('SELECT minute, collector, ok, doc FROM obs ORDER BY minute DESC LIMIT ?1').bind(k);
+      const { results } = await q.all();
       return Response.json(results.map((r) => ({ ...r, doc: JSON.parse(r.doc) })), { headers: hdr });
     }
     return new Response('not found', { status: 404 });

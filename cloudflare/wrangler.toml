@@ -14,4 +14,6 @@ binding = "DB"
 database_name = "sr-live"
 database_id = "130f5f5a-8560-4969-a764-994b35fffb70"
 
-# Secret (never committed): npx wrangler secret put EGRESS_KEY
+# Secrets (never committed): npx wrangler secret put EGRESS_KEY
+#                          npx wrangler secret put INGEST_HMAC_KEY
+# Optional: npx wrangler secret put HC_PING_URL
