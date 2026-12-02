@@ -8,11 +8,10 @@ workers_dev = true
 [triggers]
 crons = ["*/5 * * * *"]    # Workers Free allows 5 cron triggers per account; this uses 1
 
-# D1 (optional for the egress test; required from Phase 1). Create once: npx wrangler d1 create sr-live
-# then paste the printed database_id below and uncomment.
-# [[d1_databases]]
-# binding = "DB"
-# database_name = "sr-live"
-# database_id = "<printed by wrangler d1 create>"
+# D1 (free plan). Created with: npx wrangler d1 create sr-live. The id is an identifier, not a secret.
+[[d1_databases]]
+binding = "DB"
+database_name = "sr-live"
+database_id = "130f5f5a-8560-4969-a764-994b35fffb70"
 
 # Secret (never committed): npx wrangler secret put EGRESS_KEY
