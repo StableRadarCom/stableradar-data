@@ -48,12 +48,15 @@ export const VENUES = [
 export const COLLECTED = VENUES.filter((v) => !v.probeOnly).map((v) => v.id);
 export const byId = Object.fromEntries(VENUES.map((v) => [v.id, v]));
 
-// Which venues each collector attempts every minute. Decided from egress results (see README "Venue split").
-// Initial measurement phase: both attempt everything, so every venue gets sampled from every provider/location.
-export const ASSIGN = { cfw: COLLECTED, gha: COLLECTED };
+// Which venues each collector attempts every run. Decided from egress results (README "Venue split"); every 30 minutes the
+// Cloudflare Worker also re-probes the venues it normally skips, so a changed block is noticed.
+//   cfw skips: binance (HTTP 403 from every Cloudflare location tested), bitget (403), okx (HTTP 429 on most runs: shared Cloudflare IPs).
+//   gha skips: bybit (CloudFront geo-block, HTTP 403, from GitHub runners).
+export const ASSIGN = {
+  cfw: ['bybit', 'coinbase', 'kraken', 'gate', 'kucoin', 'mexc', 'htx', 'bitstamp', 'bitfinex', 'cryptocom', 'upbit'],
+  gha: COLLECTED.filter((id) => id !== 'bybit'),
+};
 
-// Public documentation / terms pages for later legal review (collected, not assessed). Verified reachable on 2 Dec 2026 where marked in README.
-export const TERMS = {};
 
 // --- runner -------------------------------------------------------------------------------------------------------
 const UA = 'StableRadar-collector/0.1 (+https://stableradar.com)';
