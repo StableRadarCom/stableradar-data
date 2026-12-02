@@ -1,6 +1,6 @@
 // Cloudflare Worker `sr-egress` (Workers Free): per-minute price + DEX collector and egress tester.
 //   scheduled (cron "* * * * *"): collect(): venue prices (venues assigned to this provider), DEX reads every 2nd minute,
-//     ONE compact D1 row per minute (table obs, key (minute,'cfw'), INSERT OR REPLACE => idempotent).
+//     data-centre code every run; ONE compact D1 row per minute (table obs, key (minute,'cfw'), INSERT OR REPLACE => idempotent).
 //   GET /egress          : full egress test of every venue + RPC from the Worker's current data centre (needs x-egress-key).
 //   GET /latest?n=3      : newest n minute rows (needs x-egress-key).
 // Free-plan limits (https://developers.cloudflare.com/workers/platform/limits/): 10 ms CPU, 50 subrequests per invocation
@@ -22,7 +22,7 @@ export async function collect(env, when) {
   const [pr, dx, co] = await Promise.all([
     collectPrices(venues, { fetchFn: f }),
     mm % 2 === 0 ? collectDex({ fetchFn: f }) : null,
-    mm % 15 === 0 ? colo(f) : null,
+    colo(f),
   ]);
   const okVenues = Object.keys(pr.px).length;
   const doc = { v: 1, c: 'cfw', t: Math.floor(when / 1000), px: pr.px, st: pr.st };
