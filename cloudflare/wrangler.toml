@@ -6,7 +6,7 @@ account_id = "0924b1ff2c1fbb25cf6ca8b6c8c94fb0"   # not a secret
 workers_dev = true
 
 [triggers]
-crons = ["*/5 * * * *"]    # Workers Free allows 5 cron triggers per account; this uses 1
+crons = ["* * * * *"]    # every minute; Workers Free allows 5 cron triggers per account, this uses 1
 
 # D1 (free plan). Created with: npx wrangler d1 create sr-live. The id is an identifier, not a secret.
 [[d1_databases]]
