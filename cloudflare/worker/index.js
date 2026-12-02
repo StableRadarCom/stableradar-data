@@ -19,10 +19,10 @@ export async function collect(env, when) {
   const minute = Math.floor(when / 60000), mm = new Date(when).getUTCMinutes();
   const skipped = COLLECTED.filter((id) => !ASSIGN.cfw.includes(id));
   const venues = mm % 30 === 7 ? COLLECTED : ASSIGN.cfw;           // every 30 min re-probe the venues we normally skip
-  const [pr, dx, co] = await Promise.all([
+  const co = await colo(f);   // first, before the parallel burst: Workers allow only 6 simultaneous outgoing connections, a queued trace would hit its 3 s timeout
+  const [pr, dx] = await Promise.all([
     collectPrices(venues, { fetchFn: f }),
     mm % 2 === 0 ? collectDex({ fetchFn: f }) : null,
-    colo(f),
   ]);
   const okVenues = Object.keys(pr.px).length;
   const doc = { v: 1, c: 'cfw', t: Math.floor(when / 1000), px: pr.px, st: pr.st };
