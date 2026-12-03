@@ -11,18 +11,18 @@ Public data and collector workflows for [StableRadar](https://stableradar.com) (
 - **StableRadar thresholds 50 / 100 / 300 bps are StableRadar's own display bands** for how far a market price is from its reference. They are not regulatory thresholds, not a rating, and not tied to any law or issuer commitment.
 - **No investment advice.** The data is informational only. Nothing here is a recommendation to buy, sell or hold any asset. It may be delayed, incomplete or wrong; sources are third-party public APIs, each under its own terms.
 
-## Collectors and venue split (14 venues, 3 coins: USDT, USDC, USD1)
+## Collectors and venue split (14 venues defined, 11 collected, 3 coins: USDT, USDC, USD1)
 
-Two independent collectors read the same public market-data endpoints (no API keys) with the same code (`scripts/venues.mjs`). Each attempts only the venues that answered from its own network in the egress tests (2 Dec 2026, UTC); the Cloudflare Worker re-probes the venues it normally skips every 30 minutes, and the GitHub workflow still runs the full egress test on manual runs and once an hour.
+Two independent collectors read the same public market-data endpoints (no API keys) with the same code (`scripts/venues.mjs`). Each attempts only the venues that answered from its own network in the egress tests (2 Dec 2026, UTC); the Cloudflare Worker re-probes the venues it normally skips every 30 minutes, and the GitHub workflow runs the egress test on manual runs and once an hour. Venues under the collection consent flag (below) are skipped everywhere, including re-probes and egress tests.
 
 | Venue | Pairs | GitHub runner | Cloudflare Worker | Note | Site / API |
 | --- | --- | --- | --- | --- | --- |
 | Binance (`data-api.binance.vision`) | USDC/USDT, USD1/USDT | collects | skipped | HTTP 403 from every Cloudflare data centre sampled; `api.binance.com` returns 451 (GitHub) / 403 (Cloudflare) | shown |
 | Bybit | USDC/USDT, USD1/USDT | skipped | collects | CloudFront geo-block (403) from GitHub runners; from Cloudflare it works from some data centres and 403 from others | shown |
-| OKX | USDC/USDT, USD1/USDT | collects | skipped | Cloudflare gets HTTP 429 on most runs (shared IPs) | collected only |
+| OKX | USDC/USDT, USD1/USDT | not collected (pending consent) | not collected (pending consent) | Cloudflare gets HTTP 429 on most runs (shared IPs); collection stopped 3 Dec 2026; only 2 Dec egress test records remain) | not shown, not collected (pending consent) |
 | Bitget | USDC/USDT, USD1/USDT | collects | skipped | HTTP 403 from Cloudflare | shown |
-| Coinbase Exchange | USDT/USD, USD1/USD | collects | collects | occasional 429 from Cloudflare | collected only |
-| Kraken | USDT/USD, USDC/USD, USD1/USD | collects | collects | | collected only |
+| Coinbase Exchange | USDT/USD, USD1/USD | not collected (pending consent) | not collected (pending consent) | occasional 429 from Cloudflare; collection stopped 3 Dec 2026; only 2 Dec egress test records remain) | not shown, not collected (pending consent) |
+| Kraken | USDT/USD, USDC/USD, USD1/USD | not collected (pending consent) | not collected (pending consent) | (collection stopped 3 Dec 2026; only 2 Dec egress test records remain) | not shown, not collected (pending consent) |
 | Gate | USDC/USDT, USD1/USDT | collects | collects | | shown |
 | KuCoin | USDC/USDT, USD1/USDT | collects | collects | switched to live `/api/ua/v1/market/ticker?tradeType=SPOT` (3 Dec 2026) | shown |
 | MEXC | USDC/USDT, USD1/USDT | collects | collects | | shown |
@@ -49,7 +49,7 @@ Two independent collectors read the same public market-data endpoints (no API ke
 - **Displayed (10):** Binance, Bybit, Bitget, Gate, KuCoin, MEXC, HTX, Bitstamp, Bitfinex, Crypto.com.
 - **Collected only, never returned by the API:** Coinbase, OKX, Kraken (withheld until written consent; list = Worker variable `DISPLAY_BLOCKED_VENUES`, filtered server-side, and the built-in default is the same three when the variable is missing) and Upbit (KRW quotes, no FX reference yet).
 - Cache-Control 30-45 s (live) / 60-300 s (history); CORS only for `stableradar.com`, `www.stableradar.com` and Vercel previews of project `stableradar`.
-- The two collectors keep writing every venue above to D1; only the read API filters.
+- **Collection consent flag:** Coinbase, OKX and Kraken are also **not collected at all** until written consent exists (3 Dec 2026): `COLLECT_BLOCKED_VENUES=coinbase,okx,kraken` (Worker variable and workflow env, fail-closed default) removes them before any request is built: prices, candles, egress probes and the 30-minute re-probe. `/ingest` strips them from posted documents. Their rows were purged from D1 on 3 Dec 2026. The code paths stay: set the flag to `none` (or a shorter list) to re-enable after consent.
 
 ## Public API documentation and terms pages (collected for later legal review, not assessed)
 
