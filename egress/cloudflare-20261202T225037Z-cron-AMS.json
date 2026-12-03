@@ -4,8 +4,8 @@
  "utc": "2026-12-02T22:50:37.428Z",
  "trigger": "cron",
  "summary": {
-  "venues_ok": 5,
-  "venues_total": 9,
+  "venues_ok": 3,
+  "venues_total": 6,
   "rpc_ok": 6,
   "rpc_total": 7
  },
@@ -32,28 +32,6 @@
    "ok": true,
    "status": 200,
    "ms": 242
-  },
-  {
-   "kind": "venue",
-   "id": "okx",
-   "ok": false,
-   "status": 429,
-   "err": "HTTP 429: {\"msg\":\"Too Many Requests\",\"code\":\"50011\"}",
-   "ms": 246
-  },
-  {
-   "kind": "venue",
-   "id": "coinbase",
-   "ok": true,
-   "status": 200,
-   "ms": 7
-  },
-  {
-   "kind": "venue",
-   "id": "kraken",
-   "ok": true,
-   "status": 200,
-   "ms": 7
   },
   {
    "kind": "venue",

@@ -26,25 +26,6 @@
       "403": 3
      }
     },
-    "okx": {
-     "calls_ok": 2,
-     "calls": 14,
-     "errors": {
-      "429": 6
-     }
-    },
-    "coinbase": {
-     "calls_ok": 13,
-     "calls": 14,
-     "errors": {
-      "429": 1
-     }
-    },
-    "kraken": {
-     "calls_ok": 7,
-     "calls": 7,
-     "errors": {}
-    },
     "gate": {
      "calls_ok": 14,
      "calls": 14,
@@ -114,18 +95,6 @@
      "errors": {
       "403": 9
      }
-    },
-    "coinbase": {
-     "calls_ok": 17,
-     "calls": 24,
-     "errors": {
-      "429": 6
-     }
-    },
-    "kraken": {
-     "calls_ok": 12,
-     "calls": 12,
-     "errors": {}
     },
     "gate": {
      "calls_ok": 24,

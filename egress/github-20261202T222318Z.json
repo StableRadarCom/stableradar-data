@@ -10,8 +10,8 @@
   "node": "v22.23.5"
  },
  "summary": {
-  "venues_ok": 6,
-  "venues_total": 9,
+  "venues_ok": 3,
+  "venues_total": 6,
   "rpc_ok": 6,
   "rpc_total": 7
  },
@@ -38,27 +38,6 @@
    "status": 403,
    "err": "HTTP 403: { error:The Amazon CloudFront distribution is configured to block access fro",
    "ms": 118
-  },
-  {
-   "kind": "venue",
-   "id": "okx",
-   "ok": true,
-   "status": 200,
-   "ms": 201
-  },
-  {
-   "kind": "venue",
-   "id": "coinbase",
-   "ok": true,
-   "status": 200,
-   "ms": 106
-  },
-  {
-   "kind": "venue",
-   "id": "kraken",
-   "ok": true,
-   "status": 200,
-   "ms": 124
   },
   {
    "kind": "venue",
