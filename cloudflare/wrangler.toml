@@ -5,6 +5,12 @@ compatibility_date = "2026-11-01"
 account_id = "0924b1ff2c1fbb25cf6ca8b6c8c94fb0"   # not a secret
 workers_dev = true
 
+[vars]
+# Public read API (/api/live). Venues listed here are collected but never leave the API (server-side filter, fail-closed default).
+DISPLAY_BLOCKED_VENUES = "coinbase,okx,kraken"
+# Vercel team slug: only previews of project "stableradar" (stableradar-<hash>-<team>.vercel.app, stableradar-git-<branch>-<team>.vercel.app) get CORS.
+CORS_PREVIEW_TEAM = "viacheslavs-projects-40bd456d"
+
 [triggers]
 crons = ["* * * * *"]    # every minute; Workers Free allows 5 cron triggers per account, this uses 1
 

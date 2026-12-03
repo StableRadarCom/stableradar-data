@@ -15,22 +15,22 @@ Public data and collector workflows for [StableRadar](https://stableradar.com) (
 
 Two independent collectors read the same public market-data endpoints (no API keys) with the same code (`scripts/venues.mjs`). Each attempts only the venues that answered from its own network in the egress tests (2 Dec 2026, UTC); the Cloudflare Worker re-probes the venues it normally skips every 30 minutes, and the GitHub workflow still runs the full egress test on manual runs and once an hour.
 
-| Venue | Pairs | GitHub runner | Cloudflare Worker | Note |
-| --- | --- | --- | --- | --- |
-| Binance (`data-api.binance.vision`) | USDC/USDT, USD1/USDT | collects | skipped | HTTP 403 from every Cloudflare data centre sampled; `api.binance.com` returns 451 (GitHub) / 403 (Cloudflare) |
-| Bybit | USDC/USDT, USD1/USDT | skipped | collects | CloudFront geo-block (403) from GitHub runners; from Cloudflare it works from some data centres and 403 from others |
-| OKX | USDC/USDT, USD1/USDT | collects | skipped | Cloudflare gets HTTP 429 on most runs (shared IPs) |
-| Bitget | USDC/USDT, USD1/USDT | collects | skipped | HTTP 403 from Cloudflare |
-| Coinbase Exchange | USDT/USD, USD1/USD | collects | collects | occasional 429 from Cloudflare |
-| Kraken | USDT/USD, USDC/USD, USD1/USD | collects | collects | |
-| Gate | USDC/USDT, USD1/USDT | collects | collects | |
-| KuCoin | USDC/USDT, USD1/USDT | collects | collects | switched to live `/api/ua/v1/market/ticker?tradeType=SPOT` (3 Dec 2026) |
-| MEXC | USDC/USDT, USD1/USDT | collects | collects | |
-| HTX | USDC/USDT | collects | collects | no USD1 market listed on 2 Dec 2026 |
-| Bitstamp | USDT/USD, USDC/USD | collects | collects | |
-| Bitfinex | USDT/USD, USDC/USD | collects | collects | symbols `tUSTUSD` (USDT), `tUDCUSD` (USDC) |
-| Crypto.com Exchange | USDT/USD, USD1/USD | collects | collects | |
-| Upbit | USDT/KRW, USDC/KRW, USD1/KRW | collects | collects | quotes are KRW: a KRW/USD reference is needed before any comparison |
+| Venue | Pairs | GitHub runner | Cloudflare Worker | Note | Site / API |
+| --- | --- | --- | --- | --- | --- |
+| Binance (`data-api.binance.vision`) | USDC/USDT, USD1/USDT | collects | skipped | HTTP 403 from every Cloudflare data centre sampled; `api.binance.com` returns 451 (GitHub) / 403 (Cloudflare) | shown |
+| Bybit | USDC/USDT, USD1/USDT | skipped | collects | CloudFront geo-block (403) from GitHub runners; from Cloudflare it works from some data centres and 403 from others | shown |
+| OKX | USDC/USDT, USD1/USDT | collects | skipped | Cloudflare gets HTTP 429 on most runs (shared IPs) | collected only |
+| Bitget | USDC/USDT, USD1/USDT | collects | skipped | HTTP 403 from Cloudflare | shown |
+| Coinbase Exchange | USDT/USD, USD1/USD | collects | collects | occasional 429 from Cloudflare | collected only |
+| Kraken | USDT/USD, USDC/USD, USD1/USD | collects | collects | | collected only |
+| Gate | USDC/USDT, USD1/USDT | collects | collects | | shown |
+| KuCoin | USDC/USDT, USD1/USDT | collects | collects | switched to live `/api/ua/v1/market/ticker?tradeType=SPOT` (3 Dec 2026) | shown |
+| MEXC | USDC/USDT, USD1/USDT | collects | collects | | shown |
+| HTX | USDC/USDT | collects | collects | no USD1 market listed on 2 Dec 2026 | shown |
+| Bitstamp | USDT/USD, USDC/USD | collects | collects | | shown |
+| Bitfinex | USDT/USD, USDC/USD | collects | collects | symbols `tUSTUSD` (USDT), `tUDCUSD` (USDC) | shown |
+| Crypto.com Exchange | USDT/USD, USD1/USD | collects | collects | | shown |
+| Upbit | USDT/KRW, USDC/KRW, USD1/KRW | collects | collects | quotes are KRW: a KRW/USD reference is needed before any comparison | collected only (KRW, no FX reference) |
 
 "collects" means that provider's price collector requests the venue every run. The GitHub collector posts one packed row per run (tickers plus the last ~6 one-minute high/low candles where the venue offers them) to the Worker `POST /ingest` endpoint, HMAC-signed with the `INGEST_HMAC_KEY` secret (Worker secret and GitHub Actions secret; never in this repository). The Cloudflare collector writes directly to D1.
 
@@ -41,6 +41,15 @@ Two independent collectors read the same public market-data endpoints (no API ke
 **Storage (Cloudflare D1, free plan):** table `obs(minute, collector, ok, doc)` with a compact JSON blob, `INSERT OR REPLACE` (idempotent), 7-day retention. Cloudflare writes one row per minute (`collector='cfw'`, ~1.2 KB). GitHub writes one packed row per 5-minute run (`collector='gha'`, tickers + 1m high/low candles). About 1,440 + 288 inserts/day, plus about 1,440 retention deletes/day after day 7, well under the 100,000/day free limit. Schema in `cloudflare/schema.sql`.
 
 **Health hooks:** both collectors send an optional dead-man's-switch ping to the URL in the `HC_PING_URL` secret (Healthchecks.io style; `/fail` appended on failure) and do nothing when it is unset.
+
+## Read API and what the site may show
+
+`GET https://sr-egress.stableradar.workers.dev/api/live` (and `/api/live/history?coin=USD1&hours=6`, hours 1, 6 or 24) is the public read side of D1: newest per-venue bid/ask, mid, deviation `bps = (price / peg - 1) x 10000` with peg = 1, UTC time, source venue and collector (`cfw` or `gha`). Prices quoted in USDT also carry `usd_mid` / `bps_usd`, converted with a USDT/USD reference taken only from displayed venues.
+
+- **Displayed (10):** Binance, Bybit, Bitget, Gate, KuCoin, MEXC, HTX, Bitstamp, Bitfinex, Crypto.com.
+- **Collected only, never returned by the API:** Coinbase, OKX, Kraken (withheld until written consent; list = Worker variable `DISPLAY_BLOCKED_VENUES`, filtered server-side, and the built-in default is the same three when the variable is missing) and Upbit (KRW quotes, no FX reference yet).
+- Cache-Control 30-45 s (live) / 60-300 s (history); CORS only for `stableradar.com`, `www.stableradar.com` and Vercel previews of project `stableradar`.
+- The two collectors keep writing every venue above to D1; only the read API filters.
 
 ## Public API documentation and terms pages (collected for later legal review, not assessed)
 
@@ -70,6 +79,7 @@ URLs were checked for reachability or taken from search results on 2 Dec 2026; w
 | `scripts/venues.mjs` | The 14 venues, their endpoints and parsers, the per-provider venue split (`ASSIGN`) |
 | `scripts/candles.mjs` | Public 1-minute high/low candle endpoints and parsers, used by the GitHub collector |
 | `scripts/collect-gha.mjs` | GitHub collector: tickers + candles + DEX, packed POST to `/ingest` |
+| `scripts/live.mjs` | Read API logic: display filter, deviation maths, history downsampling (`test-live.mjs`) |
 | `scripts/hmac.mjs` | HMAC-SHA256 over `minute.body` for `/ingest` |
 | `scripts/dex.mjs` | Curve / Uniswap v3 / Pancake v3 reads |
 | `scripts/egress-core.mjs` | Egress test (every venue call plus 7 RPC endpoints), shared with the Cloudflare Worker |
@@ -77,7 +87,7 @@ URLs were checked for reachability or taken from search results on 2 Dec 2026; w
 | `.github/workflows/collect.yml` | 5-minute (and manual) workflow: collect + ingest; egress and a `data/latest.json` commit once an hour |
 | `data/latest.json` | Latest GitHub collector snapshot (written by the workflow) |
 | `egress/` | Reachability results (JSON, one file per manual run; `github-latest.json` is overwritten hourly by the schedule) |
-| `cloudflare/` | Cloudflare Worker (cron collector, `/ingest`, `/egress`, `/latest`) |
+| `cloudflare/` | Cloudflare Worker (cron collector, `/ingest`, `/api/live`, `/egress`, `/latest`) |
 
 ## Reading an egress file
 

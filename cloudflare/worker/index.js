@@ -2,6 +2,8 @@
 //   scheduled (cron "* * * * *"): collect(): venue prices (venues assigned to this provider), DEX reads every 2nd minute,
 //     data-centre code every run; ONE compact D1 row per minute (table obs, key (minute,'cfw'), INSERT OR REPLACE => idempotent).
 //   POST /ingest         : HMAC-signed row from the GitHub collector (one packed row per run, collector 'gha').
+//   GET /api/live        : public read: latest per-venue prices + deviation bps (blocked venues filtered server-side).
+//   GET /api/live/history?coin=USD1&hours=6 : public read: downsampled history (<= 24 h).
 //   GET /egress          : full egress test of every venue + RPC from the Worker's current data centre (needs x-egress-key).
 //   GET /latest?n=&c=    : newest n minute rows, optionally filtered by collector (needs x-egress-key).
 // Free-plan limits (https://developers.cloudflare.com/workers/platform/limits/): 10 ms CPU, 50 subrequests per invocation
@@ -10,6 +12,7 @@ import { ASSIGN, COLLECTED, collectPrices } from '../../scripts/venues.mjs';
 import { collectDex } from '../../scripts/dex.mjs';
 import { runEgress } from '../../scripts/egress-core.mjs';
 import { sign, timingSafeEqual } from '../../scripts/hmac.mjs';
+import { COINS, blockedSet, buildLive, buildHistory, histPlan, histSql } from '../../scripts/live.mjs';
 
 const RETENTION_MIN = 7 * 24 * 60;       // keep 7 days of minute rows
 const INGEST_WINDOW = 12;                // reject /ingest minutes more than 12 minutes away from now
@@ -61,6 +64,44 @@ async function ingest(req, env) {
   return new Response('ok', { headers: { 'cache-control': 'no-store' } });
 }
 
+// ---- public read API (/api/live, /api/live/history) --------------------------------------------------------------
+const memo = new Map();                                   // per-isolate micro cache: keeps D1 reads low under bursts
+const memoGet = (k) => { const m = memo.get(k); return m && m.exp > Date.now() ? m.body : null; };
+const memoSet = (k, body, ttlMs) => { if (memo.size > 40) memo.clear(); memo.set(k, { exp: Date.now() + ttlMs, body }); };
+function corsFor(req, env) {
+  const o = req.headers.get('origin'); if (!o) return {};
+  const team = (env.CORS_PREVIEW_TEAM || '').replace(/[^a-z0-9-]/gi, '');
+  const ok = o === 'https://stableradar.com' || o === 'https://www.stableradar.com' ||
+    (team && new RegExp(`^https://stableradar(-git-[a-z0-9-]+|-[a-z0-9]{6,12})?-${team}\\.vercel\\.app$`, 'i').test(o));   // previews of project stableradar only
+  return ok ? { 'access-control-allow-origin': o, vary: 'Origin' } : { vary: 'Origin' };
+}
+async function apiLive(req, env, u) {
+  const h = { 'content-type': 'application/json; charset=utf-8', ...corsFor(req, env) };
+  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...h, 'access-control-allow-methods': 'GET, OPTIONS', 'access-control-max-age': '86400' } });
+  if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('{"error":"method"}', { status: 405, headers: h });
+  const blocked = blockedSet(env.DISPLAY_BLOCKED_VENUES), bkey = [...blocked].sort().join(',');
+  if (u.pathname === '/api/live') {
+    let body = memoGet('live|' + bkey);
+    if (!body) {
+      const since = Math.floor(Date.now() / 60000) - 35, q = 'SELECT minute, collector, doc FROM obs WHERE collector = ?1 AND minute >= ?2 ORDER BY minute DESC LIMIT 1';
+      const [a, b] = await env.DB.batch([env.DB.prepare(q).bind('cfw', since), env.DB.prepare(q).bind('gha', since)]);   // one D1 subrequest, ~2 rows read each
+      const rows = [...a.results, ...b.results].map((r) => ({ collector: r.collector, minute: r.minute, doc: JSON.parse(r.doc) }));
+      body = JSON.stringify(buildLive(rows, { blocked })); memoSet('live|' + bkey, body, 20000);
+    }
+    return new Response(req.method === 'HEAD' ? null : body, { headers: { ...h, 'cache-control': 'public, max-age=30, s-maxage=45' } });
+  }
+  // /api/live/history
+  const coin = (u.searchParams.get('coin') || '').toUpperCase(), h0 = Math.floor(+u.searchParams.get('hours') || 6), hours = h0 <= 1 ? 1 : h0 <= 6 ? 6 : 24;   // 3 cache keys per coin only (1 / 6 / 24 h)
+  if (!COINS.includes(coin)) return new Response(JSON.stringify({ error: 'coin must be one of ' + COINS.join(',') }), { status: 400, headers: h });
+  const k = `hist|${coin}|${hours}|${bkey}`; let body = memoGet(k);
+  if (!body) {
+    const plan = histPlan(coin, hours, blocked), minute = Math.floor(Date.now() / 60000) - hours * 60;
+    const { results } = await env.DB.prepare(histSql(plan)).bind(minute, plan.step).all();
+    body = JSON.stringify(buildHistory(coin, hours, results, plan)); memoSet(k, body, 120000);
+  }
+  return new Response(req.method === 'HEAD' ? null : body, { headers: { ...h, 'cache-control': 'public, max-age=60, s-maxage=300' } });
+}
+
 export default {
   async scheduled(event, env, ctx) {
     const r = await collect(env, event.scheduledTime);
@@ -69,6 +110,7 @@ export default {
   },
   async fetch(req, env) {
     const u = new URL(req.url);
+    if (u.pathname === '/api/live' || u.pathname === '/api/live/history') return apiLive(req, env, u);
     if (u.pathname === '/ingest') return ingest(req, env);           // HMAC, not the egress key
     if (!env.EGRESS_KEY || req.headers.get('x-egress-key') !== env.EGRESS_KEY) return new Response('not found', { status: 404 });
     const hdr = { 'cache-control': 'no-store' };
