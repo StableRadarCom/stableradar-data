@@ -1,77 +1,44 @@
 # Public repository => standard hosted runners are free.
-# GitHub: scheduled runs can be delayed or dropped under load; shortest interval is 5 minutes;
-# scheduled workflows only run on the default branch; public repos lose the schedule after 60 days without activity.
+# GitHub's 5-minute schedule on this repo has not fired; this workflow keeps itself alive by
+# looping for just under 6 hours (the job cap) and re-dispatching with the built-in GITHUB_TOKEN.
+# concurrency group "collect" + cancel-in-progress: false => only one loop runs, the next waits.
 # https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule
 name: collect
 on:
   workflow_dispatch: {}
   schedule:
-    # Offset from the top of the hour. Tweaked from 2-59/5 on 3 Dec 2026 after that schedule
-    # never fired on this new repository (only workflow_dispatch runs existed after well over an hour).
-    - cron: '3-59/5 * * * *'    # minute 3, 8, 13, ... UTC
+    - cron: '3-59/5 * * * *'    # backup kick if the chain ever stops; has not fired on this repo so far
 permissions:
   contents: write
+  actions: write                 # needed to re-dispatch this workflow
 concurrency:
   group: collect
   cancel-in-progress: false
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 4
+    timeout-minutes: 360
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Collect prices and 1m candles, POST /ingest
+      - name: Collect loop (every 5 minutes, just under 6 hours)
         id: collect
         env:
           INGEST_URL: https://sr-egress.stableradar.workers.dev/ingest
-          COLLECT_BLOCKED_VENUES: coinbase,okx,kraken   # not requested at all until written consent (set to none to re-enable)
+          COLLECT_BLOCKED_VENUES: coinbase,okx,kraken
           INGEST_HMAC_KEY: ${{ secrets.INGEST_HMAC_KEY }}
-        run: |
-          set -o pipefail
-          mkdir -p data
-          node scripts/collect-gha.mjs --out data/latest.json --ingest | tee collect.log
+          HC_PING_URL: ${{ secrets.HC_PING_URL }}
+          INTERVAL: '300'
+          LIMIT_SEC: '20700'
+        run: bash scripts/collect-loop.sh
       - name: Job summary
         if: always()
         run: |
-          { echo '### Collect (UTC '"$(date -u +%Y-%m-%dT%H:%MZ)"')'; echo '```'; cat collect.log 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-      - name: Health ping (optional; only if the HC_PING_URL secret exists)
+          { echo '### Collect loop (UTC '"$(date -u +%Y-%m-%dT%H:%MZ)"')'; echo '```'; tail -n 80 collect.log 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Re-dispatch
         if: always()
         env:
-          HC_PING_URL: ${{ secrets.HC_PING_URL }}
-        run: |
-          if [ -n "$HC_PING_URL" ]; then
-            if [ "${{ steps.collect.outcome }}" = "success" ]; then curl -fsS -m 10 --retry 3 -o /dev/null "$HC_PING_URL"; else curl -fsS -m 10 --retry 3 -o /dev/null "$HC_PING_URL/fail"; fi
-          else echo "HC_PING_URL not set: skipping health ping"; fi
-      - name: Egress test (manual runs always; scheduled runs once an hour)
-        if: always()
-        env:
-          COLLECT_BLOCKED_VENUES: coinbase,okx,kraken
-        run: |
-          M=$(date -u +%M)
-          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] || [ "$M" -lt 8 ]; then
-            set -o pipefail
-            node scripts/egress.mjs egress --latest | tee probe.log
-          else
-            echo "scheduled run outside the hourly egress slot: skipped"
-          fi
-      - name: Commit snapshot (manual runs always; scheduled runs once an hour)
-        if: always()
-        run: |
-          M=$(date -u +%M)
-          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] || [ "$M" -lt 8 ]; then
-            git config user.name "StableRadar"
-            git config user.email "stableradar@gmail.com"
-            [ -f data/latest.json ] && git add data/latest.json
-            if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
-              git add egress/github-*.json 2>/dev/null || true
-            else
-              git add egress/github-latest.json 2>/dev/null || true
-            fi
-            git diff --cached --quiet || git commit -m "collect: $(date -u +%Y-%m-%dT%H:%MZ) ($GITHUB_EVENT_NAME)"
-            git push || (git pull --rebase && git push)
-          else
-            echo "scheduled run outside the hourly commit slot: snapshot only in the job summary and in D1"
-          fi
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run collect.yml --ref "${GITHUB_REF_NAME:-main}"

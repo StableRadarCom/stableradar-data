@@ -84,7 +84,7 @@ URLs were checked for reachability or taken from search results on 2 Dec 2026; w
 | `scripts/dex.mjs` | Curve / Uniswap v3 / Pancake v3 reads |
 | `scripts/egress-core.mjs` | Egress test (every venue call plus 7 RPC endpoints), shared with the Cloudflare Worker |
 | `scripts/egress.mjs` | Runs the probes on a GitHub Actions runner, writes `egress/github-<UTC>.json` |
-| `.github/workflows/collect.yml` | 5-minute (and manual) workflow: collect + ingest; egress and a `data/latest.json` commit once an hour |
+| `.github/workflows/collect.yml` | Self-chaining collect loop (every 5 minutes for just under 6 hours, then re-dispatch). Hourly `data/latest.json` commit. A 5-minute schedule is kept as a backup kick. |
 | `data/latest.json` | Latest GitHub collector snapshot (written by the workflow) |
 | `egress/` | Reachability results (JSON, one file per manual run; `github-latest.json` is overwritten hourly by the schedule) |
 | `cloudflare/` | Cloudflare Worker (cron collector, `/ingest`, `/api/live`, `/egress`, `/latest`) |
