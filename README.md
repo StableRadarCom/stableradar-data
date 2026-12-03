@@ -19,10 +19,10 @@ Two independent collectors read the same public market-data endpoints (no API ke
 | --- | --- | --- | --- | --- | --- |
 | Binance (`data-api.binance.vision`) | USDC/USDT, USD1/USDT | collects | skipped | HTTP 403 from every Cloudflare data centre sampled; `api.binance.com` returns 451 (GitHub) / 403 (Cloudflare) | shown |
 | Bybit | USDC/USDT, USD1/USDT | skipped | collects | CloudFront geo-block (403) from GitHub runners; from Cloudflare it works from some data centres and 403 from others | shown |
-| OKX | USDC/USDT, USD1/USDT | not collected (pending consent) | not collected (pending consent) | Cloudflare gets HTTP 429 on most runs (shared IPs); collection stopped 3 Dec 2026; only 2 Dec egress test records remain) | not shown, not collected (pending consent) |
+| OKX | USDC/USDT, USD1/USDT | not collected (pending consent) | not collected (pending consent) | Cloudflare gets HTTP 429 on most runs (shared IPs); collection stopped 3 Dec 2026; only 2 Dec egress test records remain | not shown, not collected (pending consent) |
 | Bitget | USDC/USDT, USD1/USDT | collects | skipped | HTTP 403 from Cloudflare | shown |
-| Coinbase Exchange | USDT/USD, USD1/USD | not collected (pending consent) | not collected (pending consent) | occasional 429 from Cloudflare; collection stopped 3 Dec 2026; only 2 Dec egress test records remain) | not shown, not collected (pending consent) |
-| Kraken | USDT/USD, USDC/USD, USD1/USD | not collected (pending consent) | not collected (pending consent) | (collection stopped 3 Dec 2026; only 2 Dec egress test records remain) | not shown, not collected (pending consent) |
+| Coinbase Exchange | USDT/USD, USD1/USD | not collected (pending consent) | not collected (pending consent) | occasional 429 from Cloudflare; collection stopped 3 Dec 2026; only 2 Dec egress test records remain | not shown, not collected (pending consent) |
+| Kraken | USDT/USD, USDC/USD, USD1/USD | not collected (pending consent) | not collected (pending consent) | (collection stopped 3 Dec 2026; only 2 Dec egress test records remain | not shown, not collected (pending consent) |
 | Gate | USDC/USDT, USD1/USDT | collects | collects | | shown |
 | KuCoin | USDC/USDT, USD1/USDT | collects | collects | switched to live `/api/ua/v1/market/ticker?tradeType=SPOT` (3 Dec 2026) | shown |
 | MEXC | USDC/USDT, USD1/USDT | collects | collects | | shown |
