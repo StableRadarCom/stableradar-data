@@ -1,6 +1,7 @@
 // Public, unauthenticated 1-minute high/low candles for the same venues as scripts/venues.mjs.
 // Field order differs by venue (documented next to each parser). Used by the GitHub collector to
 // pack the last few minutes of high/low into one D1 row per run. Zero dependencies.
+import { collectable } from './venues.mjs';
 const n = (x) => { const v = Number(x); return Number.isFinite(v) && v > 0 ? v : null; };
 const minuteOfTs = (t) => {
   const v = Number(t);
@@ -96,8 +97,8 @@ async function runCall(call, now, timeoutMs, fetchFn) {
 }
 
 // Returns hl: {venue: {pair: [[minute, high, low], ...]}}, st: {venue: [callsOk, calls, maxMs, firstErrStatusOr0]}, calls.
-export async function collectCandles(venueIds, { concurrency = 6, fetchFn = fetch, now = Date.now(), windowMin = 6, timeoutMs = 8000 } = {}) {
-  const want = new Set(venueIds);
+export async function collectCandles(venueIds, { concurrency = 6, fetchFn = fetch, now = Date.now(), windowMin = 6, timeoutMs = 8000, notCollected } = {}) {
+  const want = new Set(collectable(venueIds, notCollected));   // consent guard (same flag as collectPrices)
   const jobs = CANDLES.filter((c) => want.has(c.id));
   const res = new Array(jobs.length); let i = 0;
   await Promise.all(Array.from({ length: Math.min(concurrency, jobs.length) }, async () => {

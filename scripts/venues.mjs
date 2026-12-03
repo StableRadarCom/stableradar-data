@@ -58,6 +58,18 @@ export const ASSIGN = {
 };
 
 
+// --- collection consent flag ---------------------------------------------------------------------------------------
+// COLLECT_BLOCKED_VENUES (Worker variable / workflow env): venues that are NOT requested at all (no price, candle, probe or re-probe)
+// until written consent exists. Fail closed: missing or empty => the default list below. Re-enable only by setting an explicit list,
+// e.g. COLLECT_BLOCKED_VENUES=none (nothing blocked) or COLLECT_BLOCKED_VENUES=coinbase.
+export const DEFAULT_NOT_COLLECTED = ['coinbase', 'okx', 'kraken'];
+export function notCollectedSet(raw) {
+  const l = String(raw ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+  if (l.length === 1 && l[0] === 'none') return new Set();
+  return new Set(l.length ? l : DEFAULT_NOT_COLLECTED);
+}
+export const collectable = (ids, raw) => { const b = notCollectedSet(raw); return ids.filter((id) => !b.has(id)); };
+
 // --- runner -------------------------------------------------------------------------------------------------------
 const UA = 'StableRadar-collector/0.1 (+https://stableradar.com)';
 export async function runCall(call, timeoutMs = 6000, fetchFn = fetch) {
@@ -74,7 +86,8 @@ export async function runCall(call, timeoutMs = 6000, fetchFn = fetch) {
 
 // Runs the calls of the given venues with limited concurrency (Workers allow 6 simultaneous outgoing connections).
 // Returns px: {venue: {pair: [bid, ask]}}, st: {venue: [callsOk, calls, maxMs, firstErrStatusOr0]}, calls: number of HTTP subrequests made.
-export async function collectPrices(venueIds, { concurrency = 6, fetchFn = fetch } = {}) {
+export async function collectPrices(venueIds, { concurrency = 6, fetchFn = fetch, notCollected } = {}) {
+  venueIds = collectable(venueIds, notCollected);   // consent guard: blocked venues are dropped before any request is built
   const jobs = []; for (const id of venueIds) for (const c of byId[id].calls) jobs.push({ id, c });
   const res = new Array(jobs.length); let i = 0;
   await Promise.all(Array.from({ length: Math.min(concurrency, jobs.length) }, async () => { while (i < jobs.length) { const k = i++; res[k] = await runCall(jobs[k].c, 6000, fetchFn); } }));

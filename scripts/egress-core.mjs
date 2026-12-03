@@ -1,7 +1,7 @@
 // Egress test shared by the GitHub Actions runner (Node 22) and the Cloudflare Worker (Workers runtime).
 // Zero dependencies. Only public, unauthenticated, read-only endpoints. Each probe: 1 request, 6 s timeout.
 // It answers one question: "does this provider's network get a usable answer from each venue / RPC?"
-import { VENUES, collectPrices } from './venues.mjs';
+import { VENUES, collectPrices, collectable } from './venues.mjs';
 const UA = 'StableRadar-egress-test/0.1 (+https://stableradar.com)';
 const T = 6000;
 
@@ -43,11 +43,11 @@ export const probeRpc = (p) => timed(async () => {
 });
 
 // Runs all venue calls (collectPrices) and all RPC probes. Per venue: ok only if EVERY call of that venue returned the expected pairs.
-export async function runEgress(provider, extra = {}, concurrency = 6) {
+export async function runEgress(provider, extra = {}, concurrency = 6, notCollected) {
   const t0 = Date.now();
-  const ids = VENUES.map((v) => v.id);
+  const ids = collectable(VENUES.map((v) => v.id), notCollected);   // venues without consent are not probed either
   const [prices, rpcs] = await Promise.all([
-    collectPrices(ids, { concurrency }),
+    collectPrices(ids, { concurrency, notCollected }),
     (async () => { const out = new Array(RPCS.length); let i = 0; await Promise.all(Array.from({ length: 2 }, async () => { while (i < RPCS.length) { const k = i++; out[k] = { kind: 'rpc', id: RPCS[k].id, ...(await probeRpc(RPCS[k])) }; } })); return out; })(),
   ]);
   const venues = ids.map((id) => {

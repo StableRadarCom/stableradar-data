@@ -6,7 +6,7 @@
 // usage: node scripts/collect-gha.mjs [--out data/latest.json] [--ingest]
 import fs from 'node:fs';
 import path from 'node:path';
-import { ASSIGN, collectPrices } from './venues.mjs';
+import { ASSIGN, collectPrices, collectable } from './venues.mjs';
 import { collectCandles } from './candles.mjs';
 import { collectDex } from './dex.mjs';
 import { sign } from './hmac.mjs';
@@ -17,10 +17,11 @@ const out = outIdx >= 0 ? process.argv[outIdx + 1] : null;
 
 const t0 = Date.now();
 const minute = Math.floor(t0 / 60000);
-const venues = ASSIGN.gha;
+const NC = process.env.COLLECT_BLOCKED_VENUES;   // consent flag: venues listed (default coinbase,okx,kraken) are not requested at all
+const venues = collectable(ASSIGN.gha, NC);
 const [pr, candles, dx] = await Promise.all([
-  collectPrices(venues),
-  collectCandles(venues, { windowMin: 6, now: t0 }),
+  collectPrices(venues, { notCollected: NC }),
+  collectCandles(venues, { windowMin: 6, now: t0, notCollected: NC }),
   collectDex(),
 ]);
 const okVenues = Object.keys(pr.px).length;

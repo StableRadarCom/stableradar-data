@@ -27,6 +27,7 @@ jobs:
         id: collect
         env:
           INGEST_URL: https://sr-egress.stableradar.workers.dev/ingest
+          COLLECT_BLOCKED_VENUES: coinbase,okx,kraken   # not requested at all until written consent (set to none to re-enable)
           INGEST_HMAC_KEY: ${{ secrets.INGEST_HMAC_KEY }}
         run: |
           set -o pipefail
@@ -46,6 +47,8 @@ jobs:
           else echo "HC_PING_URL not set: skipping health ping"; fi
       - name: Egress test (manual runs always; scheduled runs once an hour)
         if: always()
+        env:
+          COLLECT_BLOCKED_VENUES: coinbase,okx,kraken
         run: |
           M=$(date -u +%M)
           if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] || [ "$M" -lt 8 ]; then

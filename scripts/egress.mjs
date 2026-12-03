@@ -6,7 +6,7 @@ import { runEgress } from './egress-core.mjs';
 const outdir = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : 'egress';
 const doc = await runEgress('github-actions', {
   runner: { os: process.env.RUNNER_OS || null, image: process.env.ImageOS || null, event: process.env.GITHUB_EVENT_NAME || null, run_id: process.env.GITHUB_RUN_ID || null, node: process.version },
-});
+}, 6, process.env.COLLECT_BLOCKED_VENUES);
 fs.mkdirSync(outdir, { recursive: true });
 const stamp = doc.utc.replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
 const file = path.join(outdir, `github-${stamp}.json`);

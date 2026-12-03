@@ -8,7 +8,7 @@
 //   GET /latest?n=&c=    : newest n minute rows, optionally filtered by collector (needs x-egress-key).
 // Free-plan limits (https://developers.cloudflare.com/workers/platform/limits/): 10 ms CPU, 50 subrequests per invocation
 // (fetch AND D1 calls count), 6 simultaneous outgoing connections. Subrequests used per run are stored in the row (field n).
-import { ASSIGN, COLLECTED, collectPrices } from '../../scripts/venues.mjs';
+import { ASSIGN, COLLECTED, collectPrices, collectable, notCollectedSet } from '../../scripts/venues.mjs';
 import { collectDex } from '../../scripts/dex.mjs';
 import { runEgress } from '../../scripts/egress-core.mjs';
 import { sign, timingSafeEqual } from '../../scripts/hmac.mjs';
@@ -24,10 +24,11 @@ export async function collect(env, when) {
   let n = 0; const f = (...a) => { n++; return fetch(...a); };
   const minute = Math.floor(when / 60000), mm = new Date(when).getUTCMinutes();
   const skipped = COLLECTED.filter((id) => !ASSIGN.cfw.includes(id));
-  const venues = mm % 30 === 7 ? COLLECTED : ASSIGN.cfw;           // every 30 min re-probe the venues we normally skip
+  const NC = env.COLLECT_BLOCKED_VENUES;                             // consent flag: those venues are never requested (default coinbase,okx,kraken)
+  const venues = collectable(mm % 30 === 7 ? COLLECTED : ASSIGN.cfw, NC);   // every 30 min re-probe the venues we normally skip (minus the flagged ones)
   const co = await colo(f);   // first, before the parallel burst: Workers allow only 6 simultaneous outgoing connections, a queued trace would hit its 3 s timeout
   const [pr, dx] = await Promise.all([
-    collectPrices(venues, { fetchFn: f }),
+    collectPrices(venues, { fetchFn: f, notCollected: NC }),
     mm % 2 === 0 ? collectDex({ fetchFn: f }) : null,
   ]);
   const okVenues = Object.keys(pr.px).length;
@@ -58,6 +59,8 @@ async function ingest(req, env) {
   let p;
   try { p = JSON.parse(body); } catch { return new Response('forbidden', { status: 403 }); }
   if (p.collector !== 'gha' || !p.doc || typeof p.doc !== 'object' || p.doc.c !== 'gha') return new Response('forbidden', { status: 403 });
+  // Consent guard on the write side too: even a stale or modified collector cannot store flagged venues.
+  for (const id of notCollectedSet(env.COLLECT_BLOCKED_VENUES)) for (const k of ['px', 'st', 'hl', 'hst']) if (p.doc[k]) delete p.doc[k][id];
   const ok = Number.isInteger(p.ok) ? p.ok : 0;
   // One packed row per GitHub run. collector is forced to 'gha' so this path cannot overwrite cfw rows.
   await env.DB.prepare('INSERT OR REPLACE INTO obs (minute, collector, ok, doc) VALUES (?1, ?2, ?3, ?4)').bind(minute, 'gha', ok, JSON.stringify(p.doc)).run();
@@ -116,7 +119,7 @@ export default {
     const hdr = { 'cache-control': 'no-store' };
     if (u.pathname === '/egress') {
       const f = (...a) => fetch(...a);
-      const [doc, c] = await Promise.all([runEgress('cloudflare-workers', { trigger: 'http', colo_request: req.cf?.colo || null }), colo(f)]);
+      const [doc, c] = await Promise.all([runEgress('cloudflare-workers', { trigger: 'http', colo_request: req.cf?.colo || null }, 6, env.COLLECT_BLOCKED_VENUES), colo(f)]);
       doc.colo = c; doc.subrequests += 1; return Response.json(doc, { headers: hdr });
     }
     if (u.pathname === '/latest') {
